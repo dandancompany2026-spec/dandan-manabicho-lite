@@ -203,11 +203,11 @@ function createNotebook(){
   renderNotebookList();
 }
 
-function switchNotebook(id){
+async function switchNotebook(id){
   const state=getNotebookState();
   const target=state?.books?.find(b=>b.id===id);
   if(!target)return;
-  if(id===getActiveNotebookId()){go("home");updateCurrentNotebookLabel();return;}
+  if(id===getActiveNotebookId()){go("home");updateCurrentNotebookLabel();return true;}
 
   saveActiveNotebookSnapshot();
   // saveActiveNotebookSnapshot がstateを書き換えるため再取得
@@ -215,7 +215,9 @@ function switchNotebook(id){
   const latestTarget=latest.books.find(b=>b.id===id);
   loadNotebookSnapshot(latestTarget?.data);
   localStorage.setItem(DANDAN_ACTIVE_NOTEBOOK_KEY,id);
+  await window.ddStorageFlush280();
   location.reload();
+  return true;
 }
 
 function renameNotebook(id){
@@ -233,7 +235,7 @@ function renameNotebook(id){
   renderNotebookList();
 }
 
-function deleteNotebook(id){
+async function deleteNotebook(id){
   const state=getNotebookState();
   if(!state)return;
   if(state.books.length<=1){
@@ -252,6 +254,7 @@ function deleteNotebook(id){
     const next=state.books[0];
     localStorage.setItem(DANDAN_ACTIVE_NOTEBOOK_KEY,next.id);
     loadNotebookSnapshot(next.data);
+    await window.ddStorageFlush280();
     location.reload();
   }else{
     renderNotebookList();
@@ -2962,7 +2965,7 @@ function getDandanBackupKeys(){
   return [...new Set(keys)];
 }
 
-function exportDandanBackup(){
+async function exportDandanBackup(){
   if(!confirm("現在のすべての学び帳・日記・体験帳をバックアップファイルとして書き出してもよろしいですか？\n\n保存データそのものは削除・変更されません。")) return;
   const msg = document.getElementById("backupMsg");
   try{
@@ -2987,21 +2990,8 @@ function exportDandanBackup(){
     };
 
     const blob = new Blob([JSON.stringify(payload, null, 2)], {type:"application/json"});
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    const d = new Date();
-    const y = d.getFullYear();
-    const m = String(d.getMonth()+1).padStart(2,"0");
-    const day = String(d.getDate()).padStart(2,"0");
-    const hh = String(d.getHours()).padStart(2,"0");
-    const mm = String(d.getMinutes()).padStart(2,"0");
-    a.download = `ダンダン学び帳_バックアップ_${y}${m}${day}_${hh}${mm}.json`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(()=>URL.revokeObjectURL(a.href),60000);
-
-    if(msg) msg.textContent = `バックアップを書き出しました。保存キー ${keys.length} 件です。`;
+    const result=await dandanSaveBlob(blob,`ダンダン学び帳_バックアップ_${new Date().toISOString().slice(0,10)}.json`,'学び帳バックアップ');
+    if(msg) msg.textContent=result.ok?dandanSaveGuide(result.method):'書き出しを完了できませんでした。';
   }catch(e){
     if(msg) msg.textContent = "バックアップの書き出しに失敗しました：" + e.message;
   }
@@ -3017,7 +3007,7 @@ async function getBeforeImportSafetySnapshot(){let p;try{p=await ddSafetyDB('rea
 async function updateAutoRestoreUI(){const info=document.getElementById('autoRestoreInfo'),btn=document.getElementById('autoRestoreBtn');if(!info||!btn)return;btn.disabled=true;const p=await getBeforeImportSafetySnapshot();info.textContent=p?new Date(p.createdAt).toLocaleString('ja-JP')+' の退避データがあります。':'退避データはありません。読み込み前に別の保存領域へ退避します。';btn.disabled=!p}
 let ddBackupBusy=false;
 function ddApplyStorage(target){const old=ddRawSnapshot();try{for(const k of Object.keys(old))if(!Object.prototype.hasOwnProperty.call(target,k)||old[k]!==target[k])localStorage.removeItem(k);for(const [k,v] of Object.entries(target))if(localStorage.getItem(k)!==v)localStorage.setItem(k,v)}catch(e){try{for(const k of Object.keys(ddRawSnapshot()))if(!Object.prototype.hasOwnProperty.call(old,k)||localStorage.getItem(k)!==old[k])localStorage.removeItem(k);for(const [k,v] of Object.entries(old))if(localStorage.getItem(k)!==v)localStorage.setItem(k,v)}catch(r){throw new Error('書き戻し失敗。退避データは別領域に残っています。再読み込みせず確認してください。')}throw new Error('保存容量不足などにより中止しました。元の状態に戻しました。')}}
-async function restoreBeforeImport(){if(ddBackupBusy)return;ddBackupBusy=true;try{const p=await getBeforeImportSafetySnapshot();if(!p)throw new Error('退避データがありません');if(!confirm('退避時の状態に戻しますか？ 現在の状態も別領域に保管します。'))return;await ddSafetyDB('readwrite',o=>o.put({createdAt:new Date().toISOString(),storage:ddRawSnapshot()},'before-restore'));ddApplyStorage(p.storage);location.reload()}catch(e){alert(e.message)}finally{ddBackupBusy=false}}
+async function restoreBeforeImport(){if(ddBackupBusy)return;ddBackupBusy=true;try{const p=await getBeforeImportSafetySnapshot();if(!p)throw new Error('退避データがありません');if(!confirm('退避時の状態に戻しますか？ 現在の状態も別領域に保管します。'))return;await ddSafetyDB('readwrite',o=>o.put({createdAt:new Date().toISOString(),storage:ddRawSnapshot()},'before-restore'));ddApplyStorage(p.storage);await window.ddStorageFlush280();location.reload()}catch(e){alert(e.message)}finally{ddBackupBusy=false}}
 
 function normalizeDandanBackupPayload(payload){
   if(!payload || typeof payload !== "object") return null;
@@ -3072,7 +3062,7 @@ function importDandanBackup(){
   const reader = new FileReader();
   reader.onload = async function(){
     if(ddBackupBusy)return;ddBackupBusy=true;
-    try{const payload=JSON.parse(String(reader.result||'').replace(/^\uFEFF/,''));const normalized=normalizeDandanBackupPayload(payload);if(!normalized)throw new Error('対応していないバックアップ形式です。');const target=ddRawSnapshot();let count=0;for(const [k,v] of Object.entries(normalized.storage)){if(k==='__dandan_runtime_data__'||k===DANDAN_BEFORE_IMPORT_KEY)continue;const safe=storageSafeValue(v);if(safe===null)continue;target[k]=safe;count++}if(!count)throw new Error('復元対象がありません');await createBeforeImportSafetySnapshot();ddApplyStorage(target);if(msg)msg.textContent=count+'件を復元しました。';location.reload()}catch(e){if(msg)msg.textContent='復元を中止しました：'+e.message;await updateAutoRestoreUI()}finally{ddBackupBusy=false}
+    try{const payload=JSON.parse(String(reader.result||'').replace(/^\uFEFF/,''));const normalized=normalizeDandanBackupPayload(payload);if(!normalized)throw new Error('対応していないバックアップ形式です。');const target=ddRawSnapshot();let count=0;for(const [k,v] of Object.entries(normalized.storage)){if(k==='__dandan_runtime_data__'||k===DANDAN_BEFORE_IMPORT_KEY)continue;const safe=storageSafeValue(v);if(safe===null)continue;target[k]=safe;count++}if(!count)throw new Error('復元対象がありません');await createBeforeImportSafetySnapshot();ddApplyStorage(target);if(msg)msg.textContent=count+'件を復元しました。';await window.ddStorageFlush280();location.reload()}catch(e){if(msg)msg.textContent='復元を中止しました：'+e.message;await updateAutoRestoreUI()}finally{ddBackupBusy=false}
   };
   reader.onerror = function(){
     if(msg) msg.textContent = "ファイルを読み込めませんでした。";
