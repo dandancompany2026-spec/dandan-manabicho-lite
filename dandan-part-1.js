@@ -2934,10 +2934,10 @@ function previewStudyCsv(){
 function importPreviewedStudyCsv(){
   const msg=document.getElementById('studyCsvMsg');if(!dandanCsvPreviewRows.length){if(msg)msg.textContent='先にCSVを選んでください。';return;}
   if(!confirm(`${dandanCsvPreviewRows.length}件を、現在開いている学び帳へ追加しますか？\n\n同じ名前・意味の項目は重複登録しません。`))return;
+  const previousData=data.slice();
   const existing=new Set(data.map(e=>`${String(e.term||'').trim()}\u0000${String(e.meaning||'').trim()}`));let added=0,skipped=0;
   dandanCsvPreviewRows.forEach((x,i)=>{const sig=`${x.term}\u0000${x.meaning}`;if(existing.has(sig)){skipped++;return;}existing.add(sig);data.unshift({id:Date.now()+i,createdAt:Date.now()+i,cat:categoryKeyFromCsv(x.catLabel),term:x.term,reading:'',meaning:x.meaning,memo:'',researchWords:'',difficulty:'normal'});added++;});
-  localStorage.setItem('dandanStudy',JSON.stringify(data));
-  if(typeof saveActiveNotebookSnapshot==='function')try{saveActiveNotebookSnapshot();}catch(e){}
+  try{const target=ddRawSnapshot();target.dandanStudy=JSON.stringify(data);const state=getNotebookState();const book=state?.books?.find(b=>b.id===getActiveNotebookId());if(book){book.data=captureNotebookSnapshot();book.data.dandanStudy=target.dandanStudy;book.updatedAt=new Date().toISOString();target[DANDAN_NOTEBOOKS_KEY]=JSON.stringify(state)}ddApplyStorage(target)}catch(e){data.splice(0,data.length,...previousData);if(msg)msg.textContent='追加を中止しました：'+e.message;return;}
   if(msg)msg.textContent=`追加 ${added}件${skipped?`／重複のためスキップ ${skipped}件`:''}。学び帳に保存しました！`;
   const btn=document.getElementById('studyCsvImportBtn');if(btn)btn.style.display='none';const cancelBtn=document.getElementById('studyCsvCancelBtn');if(cancelBtn)cancelBtn.style.display='none';const box=document.getElementById('studyCsvPreview');if(box){box.style.display='none';box.innerHTML='';}const input=document.getElementById('studyCsvFile');if(input)input.value='';dandanCsvPreviewRows=[];
 }
@@ -2964,19 +2964,19 @@ function getDandanBackupKeys(){
 
 function exportDandanBackup(){
   if(!confirm("現在のすべての学び帳・日記・体験帳をバックアップファイルとして書き出してもよろしいですか？\n\n保存データそのものは削除・変更されません。")) return;
-  if(typeof saveActiveNotebookSnapshot==="function") saveActiveNotebookSnapshot();
   const msg = document.getElementById("backupMsg");
   try{
     const keys = getDandanBackupKeys();
     const data = {};
     keys.forEach(k => data[k] = localStorage.getItem(k));
 
-    // 念のため、アプリ内の代表データ変数も保存。
-    if(typeof data !== "undefined"){
-      try{
-        const appData = (typeof window.data !== "undefined" && Array.isArray(window.data)) ? window.data : null;
-        if(appData) data["__dandan_runtime_data__"] = JSON.stringify(appData);
-      }catch(e){}
+    // Build the active notebook snapshot in memory only; never write to storage.
+    const state=getNotebookState();
+    const book=state?.books?.find(b=>b.id===getActiveNotebookId());
+    if(book){
+      book.data=captureNotebookSnapshot();
+      book.updatedAt=new Date().toISOString();
+      data[DANDAN_NOTEBOOKS_KEY]=JSON.stringify(state);
     }
 
     const payload = {
@@ -2999,7 +2999,7 @@ function exportDandanBackup(){
     document.body.appendChild(a);
     a.click();
     a.remove();
-    setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+    setTimeout(()=>URL.revokeObjectURL(a.href),60000);
 
     if(msg) msg.textContent = `バックアップを書き出しました。保存キー ${keys.length} 件です。`;
   }catch(e){
@@ -3008,80 +3008,16 @@ function exportDandanBackup(){
 }
 
 
-function createBeforeImportSafetySnapshot(){
-  const storage={};
-  for(let i=0;i<localStorage.length;i++){
-    const k=localStorage.key(i);
-    if(!k || k===DANDAN_BEFORE_IMPORT_KEY) continue;
-    storage[k]=localStorage.getItem(k);
-  }
-  const snapshot={
-    app:"ダンダン学び帳",
-    type:"before-import-safety",
-    version:1,
-    createdAt:new Date().toISOString(),
-    storage
-  };
-  localStorage.setItem(DANDAN_BEFORE_IMPORT_KEY,JSON.stringify(snapshot));
-  updateAutoRestoreUI();
-  return snapshot;
+function ddSafetyDB(mode, action){
+ return new Promise((resolve,reject)=>{const r=indexedDB.open('dandan-safety-v278',1);r.onupgradeneeded=()=>r.result.createObjectStore('snapshots');r.onerror=()=>reject(r.error);r.onblocked=()=>reject(new Error('退避DBが使用中です'));r.onsuccess=()=>{const db=r.result;try{const tx=db.transaction('snapshots',mode), req=action(tx.objectStore('snapshots'));tx.oncomplete=()=>{db.close();resolve(req.result)};tx.onabort=tx.onerror=()=>{db.close();reject(tx.error||new Error('退避失敗'))}}catch(e){db.close();reject(e)}}});
 }
-
-function getBeforeImportSafetySnapshot(){
-  try{
-    const raw=localStorage.getItem(DANDAN_BEFORE_IMPORT_KEY);
-    if(!raw)return null;
-    const p=JSON.parse(raw);
-    if(!p || p.app!=="ダンダン学び帳" || p.type!=="before-import-safety" || !p.storage)return null;
-    return p;
-  }catch(e){
-    return null;
-  }
-}
-
-function updateAutoRestoreUI(){
-  const info=document.getElementById("autoRestoreInfo");
-  const btn=document.getElementById("autoRestoreBtn");
-  if(!info || !btn)return;
-  const p=getBeforeImportSafetySnapshot();
-  if(!p){
-    info.textContent="まだ自動退避データはありません。バックアップを読み込む直前に自動で作られます。";
-    btn.disabled=true;
-    return;
-  }
-  const d=new Date(p.createdAt);
-  const when=isNaN(d) ? "日時不明" : d.toLocaleString("ja-JP");
-  info.textContent=`${when} の「読み込み直前」の状態を保管しています。`;
-  btn.disabled=false;
-}
-
-function restoreBeforeImport(){
-  const p=getBeforeImportSafetySnapshot();
-  if(!p){
-    alert("読み込み前の自動退避データがありません。");
-    updateAutoRestoreUI();
-    return;
-  }
-  if(!confirm("バックアップを読み込む直前の状態に戻してもよろしいですか？\n\n現在のデータは、退避してある状態に置き換わります。\n復元後、この自動退避データは削除されます。")) return;
-
-  // 自動退避キー以外を一度空にして、当時の状態を正確に戻す。
-  const remove=[];
-  for(let i=0;i<localStorage.length;i++){
-    const k=localStorage.key(i);
-    if(k && k!==DANDAN_BEFORE_IMPORT_KEY)remove.push(k);
-  }
-  remove.forEach(k=>localStorage.removeItem(k));
-
-  Object.entries(p.storage).forEach(([k,v])=>{
-    if(k===DANDAN_BEFORE_IMPORT_KEY || v===null || typeof v==="undefined")return;
-    localStorage.setItem(k,v);
-  });
-  localStorage.removeItem(DANDAN_BEFORE_IMPORT_KEY);
-
-  const msg=document.getElementById("backupMsg");
-  if(msg)msg.textContent="読み込み前の状態に戻しました。画面を再読み込みします。";
-  setTimeout(()=>location.reload(),700);
-}
+function ddRawSnapshot(){const storage=Object.create(null);for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k!==null)storage[k]=localStorage.getItem(k)}return storage}
+async function createBeforeImportSafetySnapshot(){const p={app:'ダンダン学び帳',type:'before-import-safety',version:1,createdAt:new Date().toISOString(),storage:ddRawSnapshot()};await ddSafetyDB('readwrite',o=>o.put(p,'latest'));return p}
+async function getBeforeImportSafetySnapshot(){let p;try{p=await ddSafetyDB('readonly',o=>o.get('latest'))}catch(e){console.warn(e)}if(!p){try{p=JSON.parse(localStorage.getItem(DANDAN_BEFORE_IMPORT_KEY)||'null')}catch(e){}}return p?.storage&&p.type==='before-import-safety'?p:null}
+async function updateAutoRestoreUI(){const info=document.getElementById('autoRestoreInfo'),btn=document.getElementById('autoRestoreBtn');if(!info||!btn)return;btn.disabled=true;const p=await getBeforeImportSafetySnapshot();info.textContent=p?new Date(p.createdAt).toLocaleString('ja-JP')+' の退避データがあります。':'退避データはありません。読み込み前に別の保存領域へ退避します。';btn.disabled=!p}
+let ddBackupBusy=false;
+function ddApplyStorage(target){const old=ddRawSnapshot();try{for(const k of Object.keys(old))if(!Object.prototype.hasOwnProperty.call(target,k)||old[k]!==target[k])localStorage.removeItem(k);for(const [k,v] of Object.entries(target))if(localStorage.getItem(k)!==v)localStorage.setItem(k,v)}catch(e){try{for(const k of Object.keys(ddRawSnapshot()))if(!Object.prototype.hasOwnProperty.call(old,k)||localStorage.getItem(k)!==old[k])localStorage.removeItem(k);for(const [k,v] of Object.entries(old))if(localStorage.getItem(k)!==v)localStorage.setItem(k,v)}catch(r){throw new Error('書き戻し失敗。退避データは別領域に残っています。再読み込みせず確認してください。')}throw new Error('保存容量不足などにより中止しました。元の状態に戻しました。')}}
+async function restoreBeforeImport(){if(ddBackupBusy)return;ddBackupBusy=true;try{const p=await getBeforeImportSafetySnapshot();if(!p)throw new Error('退避データがありません');if(!confirm('退避時の状態に戻しますか？ 現在の状態も別領域に保管します。'))return;await ddSafetyDB('readwrite',o=>o.put({createdAt:new Date().toISOString(),storage:ddRawSnapshot()},'before-restore'));ddApplyStorage(p.storage);location.reload()}catch(e){alert(e.message)}finally{ddBackupBusy=false}}
 
 function normalizeDandanBackupPayload(payload){
   if(!payload || typeof payload !== "object") return null;
@@ -3134,48 +3070,9 @@ function importDandanBackup(){
   if(!confirm("選択したバックアップを読み込んでもよろしいですか？\n\n新旧のダンダン学び帳バックアップを自動判定して復元します。\n現在の状態は読み込み直前に自動退避します。")) return;
 
   const reader = new FileReader();
-  reader.onload = function(){
-    try{
-      let payload;
-      try{
-        payload = JSON.parse(String(reader.result||"").replace(/^\uFEFF/,""));
-      }catch(parseErr){
-        throw new Error("JSONとして読み取れませんでした。ファイルが途中で壊れていないか確認してください。");
-      }
-
-      const normalized = normalizeDandanBackupPayload(payload);
-      if(!normalized){
-        const sampleKeys = payload && typeof payload==="object" ? Object.keys(payload).slice(0,6).join(" / ") : "なし";
-        throw new Error("対応していないバックアップ形式です。先頭の項目: " + sampleKeys);
-      }
-
-      createBeforeImportSafetySnapshot();
-
-      let count = 0;
-      let skipped = 0;
-      Object.entries(normalized.storage).forEach(([k,v])=>{
-        if(k === "__dandan_runtime_data__" || k === DANDAN_BEFORE_IMPORT_KEY){ skipped++; return; }
-        const safe=storageSafeValue(v);
-        if(safe===null){ skipped++; return; }
-        try{
-          localStorage.setItem(k, safe);
-          count++;
-        }catch(e){ skipped++; }
-      });
-
-      // 単体学び帳形式で、notebook情報がない場合でも現行画面で読めるようにする
-      if(normalized.format.indexOf("学び帳単体")>=0 || normalized.format.indexOf("問題配列")>=0){
-        try{
-          if(typeof ensureNotebookState === "function") ensureNotebookState();
-        }catch(e){}
-      }
-
-      if(!count) throw new Error("復元できる保存データが0件でした。");
-      if(msg) msg.textContent = `${normalized.format}として ${count} 件を復元しました。${skipped?`（${skipped}件は対象外）`:""} 画面を再読み込みします。`;
-      setTimeout(()=>location.reload(),900);
-    }catch(e){
-      if(msg) msg.textContent = "復元に失敗しました：" + e.message;
-    }
+  reader.onload = async function(){
+    if(ddBackupBusy)return;ddBackupBusy=true;
+    try{const payload=JSON.parse(String(reader.result||'').replace(/^\uFEFF/,''));const normalized=normalizeDandanBackupPayload(payload);if(!normalized)throw new Error('対応していないバックアップ形式です。');const target=ddRawSnapshot();let count=0;for(const [k,v] of Object.entries(normalized.storage)){if(k==='__dandan_runtime_data__'||k===DANDAN_BEFORE_IMPORT_KEY)continue;const safe=storageSafeValue(v);if(safe===null)continue;target[k]=safe;count++}if(!count)throw new Error('復元対象がありません');await createBeforeImportSafetySnapshot();ddApplyStorage(target);if(msg)msg.textContent=count+'件を復元しました。';location.reload()}catch(e){if(msg)msg.textContent='復元を中止しました：'+e.message;await updateAutoRestoreUI()}finally{ddBackupBusy=false}
   };
   reader.onerror = function(){
     if(msg) msg.textContent = "ファイルを読み込めませんでした。";
