@@ -1,4 +1,4 @@
-const CACHE='dandan-lite-v327-aspect';
+const CACHE='dandan-lite-v328-photo';
 const ASSETS=['./index.html','./app.html','./app-tail.html','./dandan-part-1.js','./dandan-part-2.js','./pocket.html','./manifest.webmanifest','./icon-192.png','./icon-512.png'];
 self.addEventListener('install',e=>e.waitUntil((async()=>{const c=await caches.open(CACHE);await c.addAll(ASSETS.map(a=>new Request(new URL(a,self.registration.scope),{cache:'reload'})));await self.skipWaiting();})()));
 self.addEventListener('activate',e=>e.waitUntil((async()=>{for(const k of await caches.keys())if(k.startsWith('dandan-lite-')&&k!==CACHE)await caches.delete(k);await self.clients.claim();})()));
