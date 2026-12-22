@@ -2,6 +2,8 @@
 (async()=>{
 const status=document.getElementById('status');
 const keys=new Set(['dandan_notebooks_v1','dandan_active_notebook_v1','dandanStudy','dandanPractice','dandan_chinami_taught_v1','dandan_chonbo_hints_v1','dandanDecks','dandan_otori_readings_v1','dandan_otori_output_logs_v1','dandan_sutto_goals_v1','dandan_yasutaka_calm_v1','dandan_chombo_talk_v1','dandan_chinami_clock_plans_v1']);
+const addedKeys=['dandanCompare174','dandanChange244','ddNav319','dandanExperience','colorfulDiaries','dandanAvatars196'];
+for(const k of addedKeys)keys.add(k);
 const proto=Storage.prototype, native={get:proto.getItem,set:proto.setItem,remove:proto.removeItem,key:proto.key,len:Object.getOwnPropertyDescriptor(proto,'length').get};
 const ls=localStorage;
 function open(){return new Promise((ok,no)=>{const r=indexedDB.open('dandan-learning-v280',1);r.onupgradeneeded=()=>r.result.createObjectStore('state');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error);r.onblocked=()=>no(new Error('別の画面を閉じてください'))})}
@@ -11,9 +13,14 @@ const db=await open();
 function tx(mode,fn){return new Promise((ok,no)=>{const t=db.transaction('state',mode),r=fn(t.objectStore('state'));t.oncomplete=()=>ok(r.result);t.onabort=t.onerror=()=>no(t.error||Error('保存失敗'))})}
 let record=await tx('readonly',o=>o.get('current'));
 if(!record){const values={};for(const k of keys){const v=native.get.call(ls,k);if(v!==null)values[k]=v}record={values};await tx('readwrite',o=>{o.put(record,'migration-original');return o.put(record,'current')});}
+// Extend the existing database without replacing any previously migrated value.
+const values={...record.values};let changed=false;
+for(const k of keys){const v=native.get.call(ls,k);if(v===null)continue;if(Object.prototype.hasOwnProperty.call(values,k)){if(values[k]!==v)throw Error('旧版と新版の保存内容が異なります。旧データを保護するため停止しました。')}else{values[k]=v;changed=true}}
+if(changed){const next={...record,values};await tx('readwrite',o=>{o.put(record,'before-v333-expansion');return o.put(next,'current')});record=next;}
 const map=new Map(Object.entries(record.values));
-// Only remove legacy copies after a committed migration. A changed legacy copy is never silently discarded.
-for(const k of keys){const v=native.get.call(ls,k);if(v!==null&&v===map.get(k))native.remove.call(ls,k);else if(v!==null)throw Error('旧版と新版の保存内容が異なります。旧データを保護するため停止しました。')}
+// Verify all legacy copies before removing any; the transaction has committed.
+for(const k of keys){const v=native.get.call(ls,k);if(v!==null&&v!==map.get(k))throw Error('保存内容が変化しました。別の画面を閉じて再試行してください。')}
+for(const k of keys){const v=native.get.call(ls,k);if(v!==null&&v===map.get(k))native.remove.call(ls,k);}
 let pending=Promise.resolve(), dirty=false, failure=null, inflight=0;
 function queue(){if(dirty)return;dirty=true;queueMicrotask(()=>{dirty=false;const snapshot={values:Object.fromEntries(map)};inflight++;pending=pending.catch(()=>{}).then(()=>tx('readwrite',o=>o.put(snapshot,'current'))).then(()=>{failure=null},e=>{failure=e;alert('学習データの保存に失敗しました。再読み込みせずバックアップを書き出してください。');throw e}).finally(()=>{inflight--});pending.catch(()=>{})})}
 window.ddStorageFlush280=async()=>{await Promise.resolve();await pending;if(failure)throw failure};

@@ -1325,7 +1325,7 @@ window.ddCartMount231=()=>{const home=document.getElementById('dsMenu');if(!home
   <button class="categoryCard" onclick="go('learnMenu')"><b>📚 学ぶ</b><span>教養・言葉・英語・社会など</span></button>
   <button class="categoryCard" onclick="go('practiceMenu')"><b>🎮 復習・実践</b><span>クイズ・アウトプット・整理</span></button>
   <button class="categoryCard" onclick="go('lifeMenu')"><b>🧮 生活・トレーニング</b><span>暮らしの計算・計算練習</span></button>
-  <button class="categoryCard" onclick="go('recordMenu')"><b>📝 記録する</b><span>登録・一覧・ダンダン体験帳</span></button>
+  <button class="categoryCard" onclick="go('recordMenu')"><b>📝 記録する</b><span>知識の登録・一覧</span></button>
   <button class="categoryCard wideCard" onclick="go('calendar')"><b>📅 学びカレンダー</b><span>いつ、どれだけ学びが増えたかを見る</span></button>
   <button class="categoryCard wideCard" onclick="go('bookExport')"><b>📕 学びBOOKを作る</b><span>参考書・問題集・月間レポートをPDF保存</span></button>
 
@@ -2965,8 +2965,8 @@ window.dandanBank121={read(){const n=k=>Math.max(0,Number(localStorage.getItem(k
 <div class="categoryGrid">
 <button class="categoryCard" onclick="openFreeAdd()"><b>✍️ 自由に登録</b><span>カテゴリにないことも自由に保存</span></button>
 <button class="categoryCard" onclick="go('list')"><b>📖 一覧</b><span>保存した知識を見る・編集する</span></button>
-<button class="categoryCard wideCard" onclick="go('experience')"><b>📝 ダンダン体験帳</b><span>本の感想・おでかけ・映画・日々の発見</span></button>
-<button class="categoryCard wideCard" onclick="window.location.href='https://ponp09134-netizen.github.io/colorful-diary/'"><b>📔 カラフル日記（別アプリ）</b><span>写真つきの日記は専用アプリで保存</span></button>
+
+
 <button class="categoryCard wideCard" onclick="go('storageCheck')"><b>💾 保存容量チェック</b><span>このブラウザに保存しているデータ量の目安を見る</span></button>
 <button class="categoryCard wideCard" onclick="go('backup')"><b>💾 バックアップ</b><span>保存データを書き出す・復元する</span></button>
 </div></section>
@@ -3084,7 +3084,7 @@ window.dandanBank121={read(){const n=k=>Math.max(0,Number(localStorage.getItem(k
   <h2>📂 学び帳を選ぶ</h2>
   <div class="box">
     <p class="hint">学習内容ごとに別の学び帳を持てます。学び・クイズ・実践・千波さんに教えたこと・チョンボ部長のヒントは学び帳ごとに分かれます。</p>
-    <p class="hint">📝 ダンダン体験帳は、どの学び帳でも共通です。📔 日記は別アプリ「カラフル日記」に分離しました。</p>
+    
 
     <label for="newNotebookName">新しい学び帳</label>
     <div class="notebookCreate">
@@ -3410,7 +3410,7 @@ function ddVideoAttach(host,raw,entry){const id=ddVideoId(raw);if(!id)return;con
   <button onclick="go('recordMenu')">←戻る</button>
   <h2>💾 バックアップ</h2>
   <div class="box">
-    <p class="hint">ここでは、すべての学び帳・日記・体験帳をまとめてJSONに保存できます。1冊だけ保存したい場合は「📂 学び帳を選ぶ」から書き出せます。</p>
+    <p class="hint">ここでは、すべての学び帳と旧版の記録をまとめてJSONに保存できます。1冊だけ保存したい場合は「📂 学び帳を選ぶ」から書き出せます。</p>
     <button style="width:100%;margin:8px 0" onclick="exportDandanBackup()">⬇️ バックアップを書き出す</button>
 
     <label style="margin-top:18px">バックアップから復元</label>
@@ -3438,6 +3438,7 @@ function ddVideoAttach(host,raw,entry){const id=ddVideoId(raw);if(!id)return;con
 
     <button style="width:100%;margin-top:16px" onclick="showBackupSummary()">📋 現在の保存件数を確認</button>
     <div id="backupMsg" class="feedback" style="margin-top:10px"></div>
+    <details style="margin-top:16px"><summary>旧版の記録（体験帳・日記）</summary><p class="hint">通常メニューから外した記録です。過去のデータは保持しています。</p><button type="button" onclick="go('experience')">旧体験帳を開く</button><button type="button" onclick="openDiary()">旧日記を開く</button></details>
   </div>
 </section>
 
@@ -4006,7 +4007,6 @@ function setup(){
      const v=C[k];
      tileBox.innerHTML+=`<button class="tile" onclick="${k==='words' ? "go('chinamiHub')" : "go('add');cat.value='"+k+"';updateCatPortrait()"}">${charImg({kanji:"chonbo",words:"chinami",fashion:"ijiwaru",english:"ijiwaru",society:"yasutaka"}[k],"charMini",v[1])}<br>${v[1]}<small>${v[2]}</small></button>`;
    }
-   tileBox.innerHTML+=`<button class="tile wide" onclick="go('experience')">📝<br>ダンダン体験帳<small>本の感想・おでかけ・映画・日々の発見を記録</small></button>`;
    tileBox.innerHTML+=`
    <button class="tile" onclick="go('otoriCalc')">${charImg("otori","charMini","尾取さん")}<br>尾取さん<small>暮らしの計算＋電卓</small></button>
    <button class="tile" onclick="go('fuettyCalc')">${charImg("fuetty","charMini","フエッティー")}<br>フエッティー<small>計算トレーニング＋電卓</small></button>

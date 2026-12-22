@@ -514,7 +514,6 @@ function setup(){
      const v=C[k];
      tileBox.innerHTML+=`<button class="tile" onclick="${k==='words' ? "go('chinamiHub')" : "go('add');cat.value='"+k+"';updateCatPortrait()"}">${charImg({kanji:"chonbo",words:"chinami",fashion:"ijiwaru",english:"ijiwaru",society:"yasutaka"}[k],"charMini",v[1])}<br>${v[1]}<small>${v[2]}</small></button>`;
    }
-   tileBox.innerHTML+=`<button class="tile wide" onclick="go('experience')">📝<br>ダンダン体験帳<small>本の感想・おでかけ・映画・日々の発見を記録</small></button>`;
    tileBox.innerHTML+=`
    <button class="tile" onclick="go('otoriCalc')">${charImg("otori","charMini","尾取さん")}<br>尾取さん<small>暮らしの計算＋電卓</small></button>
    <button class="tile" onclick="go('fuettyCalc')">${charImg("fuetty","charMini","フエッティー")}<br>フエッティー<small>計算トレーニング＋電卓</small></button>
