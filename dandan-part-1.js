@@ -2507,7 +2507,7 @@ function renderChinamiTaught(){
     box.innerHTML = '<p class="hint">まだ千波さんが教えてもらったことはありません。</p>';
     return;
   }
-  box.innerHTML = '<h3>📖 千波さんが教えてもらったこと</h3><p class="hint">🔊 音で聞いたり、📚 保存した学びへ追加してデッキ・クイズ・語学マラソンなどに再利用できます。</p>' + items.map(x => {
+  box.innerHTML = '<h3>📖 千波さんが教えてもらったこと</h3><p class="hint">🔊 音で聞いたり、📚 保存した学びへ追加してデッキ・クイズ・ダンダンマラソンなどに再利用できます。</p>' + items.map(x => {
     const d = new Date(x.date);
     const dateText = isNaN(d) ? "" : d.toLocaleDateString("ja-JP");
     return `<div class="taughtItem">
@@ -2577,7 +2577,7 @@ function addChinamiTaughtToStudy(id,targetCat){
   localStorage.setItem("dandanStudy",JSON.stringify(data));
   try{if(typeof saveActiveNotebookSnapshot==="function")saveActiveNotebookSnapshot()}catch(e){}
   alert(catKey==="english"
-    ?"🌎 イジワル女・語学へ追加しました。語学マラソンやデッキなどで使えます。"
+    ?"🌎 イジワル女・語学へ追加しました。ダンダンマラソンやデッキなどで使えます。"
     :"📚 保存した学びへ追加しました。デッキ・クイズ・聞き取りなどで使えます。");
 }
 
@@ -4889,7 +4889,7 @@ document.addEventListener('keydown',function(ev){
   else if(ev.key==='ArrowLeft'){moveLargeStudy(-1)}
 });
 
-// ===== イジワル女の語学マラソン =====
+// ===== イジワル女のダンダンマラソン =====
 let lmRunning=false,lmPaused=false,lmTimer=null,lmDrainTimer=null,lmEndAt=0,lmDurationSec=90,lmEndless=false,lmStamina=100,lmDistance=0,lmCombo=0,lmMaxCombo=0,lmCorrect=0,lmWrong=0,lmQCount=0,lmPool=[],lmCurrent=null,lmCorrectAnswer="",lmQuestionStart=0,lmAnswered=false,lmWrongItems=[],lmChoicesNow=[];
 let lmPauseStarted=0,lmWeatherKey="",lmWeatherLabel="☀️ 晴れ",lmWeatherDrain=1;
 const LM_SEGMENT_KM=10,LM_DAY_KM=40;
@@ -4924,13 +4924,14 @@ function renderLmDeckOptions(){
 function showLmSetup(){document.getElementById("lmSetup").style.display="block";document.getElementById("lmGame").style.display="none";document.getElementById("lmResult").style.display="none";renderLmDeckOptions()}
 function lmGetPool(){
  const src=document.getElementById("lmSource").value;let a=[];
- if(src==="english")a=data.filter(e=>e.cat==="english"&&(e.term||"").trim()&&(e.meaning||"").trim());
+ if(src==="cassette")a=(window.ddCartPool231?.()||data).filter(e=>String(e.term||"").trim()&&String(e.meaning||"").trim());
+ else if(src==="english")a=data.filter(e=>e.cat==="english"&&(e.term||"").trim()&&(e.meaning||"").trim());
  else if(src==="deck"){const id=Number(document.getElementById("lmDeck").value),d=getDecks().find(x=>x.id===id);a=d?(d.itemIds||[]).map(id=>data.find(e=>e.id===id)).filter(e=>e&&(e.term||"").trim()&&(e.meaning||"").trim()):[];}
  else a=data.filter(e=>(e.term||"").trim()&&(e.meaning||"").trim());return a;
 }
 function startLanguageMarathon(){
  stopLanguageMarathon();lmPool=lmGetPool();const msg=document.getElementById("lmSetupMsg");
- if(lmPool.length<3){msg.style.display="block";msg.textContent="3枚以上の『名前＋意味』がある学びを用意してね。英語が少ない場合はマイデッキでも遊べるよ。";return}msg.style.display="none";
+ if(lmPool.length<3){msg.style.display="block";msg.textContent="3枚以上の『名前＋意味』がある学びを用意してね。出題範囲を変えるか、知識を追加してね。";return}msg.style.display="none";
  lmDurationSec=Number(document.getElementById("lmDuration").value);
  lmEndless=lmDurationSec===0;
  if(!lmEndless&&!lmDurationSec)lmDurationSec=90;
@@ -4965,7 +4966,7 @@ function toggleLmPauseWrong(){
  const unique=[...new Map(lmWrongItems.map(x=>[x.term,x])).values()];
  box.innerHTML=unique.length?`<b>📚 今までの間違い</b>${unique.slice(0,12).map(x=>`<div class="lmWrongItem"><b>${esc(x.term)}</b> → ${fmt(x.meaning)}</div>`).join("")}`:"まだ間違いはないわよ♪";
 }
-function quitLanguageMarathon(){stopLanguageMarathon();go("practiceMenu")}
+function quitLanguageMarathon(){stopLanguageMarathon();go("home")}
 
 function nextLmQuestion(){
  if(!lmRunning||lmPaused)return;lmAnswered=false;lmQCount++;lmQuestionStart=Date.now();lmCurrent=lmPool[Math.floor(Math.random()*lmPool.length)];
@@ -5021,7 +5022,7 @@ function finishLanguageMarathon(gameover,manual=false){
  const unique=[...new Map(lmWrongItems.map(x=>[x.term,x])).values()];
  const title=gameover?"💫 GAME OVER":manual?"🏁 RUN FINISH！":"🏁 TIME UP！";
  const quote=gameover?"もう走れないわ〜！ でも、ここまで来たじゃない♪":manual?"今日はここまでね♪ それもいいじゃない！":"おつかれさま〜♪ 今日はここまで走ったわよ！";
- r.innerHTML=`<div class="lmResultTitle">${title}</div><div class="quote">イジワル女「${quote}」</div><div class="lmKm">${lmDistance.toFixed(1)} km</div><div style="text-align:center;font-weight:900">📅 ${st.day}日目・${st.name}　${lmWeatherLabel}<br>🏆 自己ベスト ${best.toFixed(1)} km</div><div class="lmStats"><div>⭕ 正解<br><b>${lmCorrect}問</b></div><div>❌ 間違い<br><b>${lmWrong}問</b></div><div>🎯 正答率<br><b>${rate}%</b></div><div>🔥 最大COMBO<br><b>${lmMaxCombo}</b></div></div>${unique.length?`<div class="lmWrong"><h3>📚 今回つまずいた学び</h3>${unique.slice(0,12).map(x=>`<div class="lmWrongItem"><b>${esc(x.term)}</b> → ${fmt(x.meaning)}</div>`).join("")}</div>`:""}<div class="deckActions" style="margin-top:16px"><button onclick="startLanguageMarathon()">🔁 もう一度走る</button><button onclick="showLmSetup()">⚙️ コースを変える</button><button onclick="go('practiceMenu')">← 復習・実践へ</button></div>`;
+ r.innerHTML=`<div class="lmResultTitle">${title}</div><div class="quote">イジワル女「${quote}」</div><div class="lmKm">${lmDistance.toFixed(1)} km</div><div style="text-align:center;font-weight:900">📅 ${st.day}日目・${st.name}　${lmWeatherLabel}<br>🏆 自己ベスト ${best.toFixed(1)} km</div><div class="lmStats"><div>⭕ 正解<br><b>${lmCorrect}問</b></div><div>❌ 間違い<br><b>${lmWrong}問</b></div><div>🎯 正答率<br><b>${rate}%</b></div><div>🔥 最大COMBO<br><b>${lmMaxCombo}</b></div></div>${unique.length?`<div class="lmWrong"><h3>📚 今回つまずいた学び</h3>${unique.slice(0,12).map(x=>`<div class="lmWrongItem"><b>${esc(x.term)}</b> → ${fmt(x.meaning)}</div>`).join("")}</div>`:""}<div class="deckActions" style="margin-top:16px"><button onclick="startLanguageMarathon()">🔁 もう一度走る</button><button onclick="showLmSetup()">⚙️ コースを変える</button><button onclick="go('home')">← ホームへ</button></div>`;
  if(typeof dandanSfx==="function")dandanSfx(gameover?"lose":"win");
 }
 
