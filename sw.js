@@ -1,5 +1,5 @@
-const CACHE='dandan-lite-v355-photo-books';
-const ASSETS=['./index.html','./app.html','./app-tail.html','./dandan-part-1.js','./dandan-part-2.js','./pocket.html','./manifest.webmanifest','./icon-192.png','./icon-512.png'];
+const CACHE='dandan-lite-v356-mimi-books-split';
+const ASSETS=["./index.html","./app-v356-01.txt","./app-v356-02.txt","./app-v356-03.txt","./app-v356-04.txt","./app-v356-05.txt","./app-v356-06.txt","./app-v356-07.txt","./app-v356-08.txt","./app-v356-09.txt","./app-v356-10.txt","./pocket.html","./manifest.webmanifest","./icon-192.png","./icon-512.png"];
 self.addEventListener('install',e=>e.waitUntil((async()=>{const c=await caches.open(CACHE);await c.addAll(ASSETS.map(a=>new Request(new URL(a,self.registration.scope),{cache:'reload'})));await self.skipWaiting();})()));
 self.addEventListener('activate',e=>e.waitUntil((async()=>{for(const k of await caches.keys())if(k.startsWith('dandan-lite-')&&k!==CACHE)await caches.delete(k);await self.clients.claim();})()));
 self.addEventListener('fetch',e=>{const u=new URL(e.request.url),scope=new URL(self.registration.scope);if(e.request.method!=='GET'||u.origin!==scope.origin)return;let asset=ASSETS.find(a=>new URL(a,scope).pathname===u.pathname);if(e.request.mode==='navigate'&&u.pathname===scope.pathname)asset='./index.html';if(!asset)return;e.respondWith((async()=>{const c=await caches.open(CACHE);return await c.match(new URL(asset,scope))||await fetch(e.request);})());});

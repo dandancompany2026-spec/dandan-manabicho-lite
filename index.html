@@ -2,14 +2,17 @@
 (async()=>{
 const status=document.getElementById('status');
 const keys=new Set(['dandan_notebooks_v1','dandan_active_notebook_v1','dandanStudy','dandanPractice','dandan_chinami_taught_v1','dandan_chonbo_hints_v1','dandanDecks','dandan_otori_readings_v1','dandan_otori_output_logs_v1','dandan_sutto_goals_v1','dandan_yasutaka_calm_v1','dandan_chombo_talk_v1','dandan_chinami_clock_plans_v1']);
-const addedKeys=['dandanCompare174','dandanChange244','ddNav319','dandanExperience','colorfulDiaries','dandanAvatars196'];
+const addedKeys=['mimiSource304','mimiLegacyBook356','dandanCompare174','dandanChange244','ddNav319','dandanExperience','colorfulDiaries','dandanAvatars196'];
 for(const k of addedKeys)keys.add(k);
 for(const k of ["dandanCompare174", "dandanChange244", "ddPon261_photopon", "ddPon261_compare174", "ddPon261_change244", "ddPon261_step283", "ddPhoto259Source"] )keys.add(k);
 const proto=Storage.prototype, native={get:proto.getItem,set:proto.setItem,remove:proto.removeItem,key:proto.key,len:Object.getOwnPropertyDescriptor(proto,'length').get};
 const ls=localStorage;
 function open(){return new Promise((ok,no)=>{const r=indexedDB.open('dandan-learning-v280',1);r.onupgradeneeded=()=>r.result.createObjectStore('state');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error);r.onblocked=()=>no(new Error('別の画面を閉じてください'))})}
 try{
-const response=await fetch('./app.html');if(!response.ok)throw Error('アプリ本体を読み込めません');const tail=await fetch('./app-tail.html');if(!tail.ok)throw Error('アプリ後半を読み込めません');const html=(await response.text())+(await tail.text());
+const appParts=[{"file":"./app-v356-01.txt","chars":3989376},{"file":"./app-v356-02.txt","chars":3993194},{"file":"./app-v356-03.txt","chars":3989150},{"file":"./app-v356-04.txt","chars":3970002},{"file":"./app-v356-05.txt","chars":3962509},{"file":"./app-v356-06.txt","chars":3930605},{"file":"./app-v356-07.txt","chars":3988168},{"file":"./app-v356-08.txt","chars":3998407},{"file":"./app-v356-09.txt","chars":3933541},{"file":"./app-v356-10.txt","chars":1460383}];
+const htmlParts=[];
+for(let i=0;i<appParts.length;i++){const part=appParts[i];status.textContent='アプリを読み込んでいます… '+(i+1)+'/'+appParts.length;const response=await fetch(part.file);if(!response.ok)throw Error('アプリ分割ファイルを読み込めません：'+part.file);const text=await response.text();if(text.length!==part.chars)throw Error('アプリ分割ファイルの内容が異なります：'+part.file);htmlParts.push(text)}
+const html=htmlParts.join('');htmlParts.length=0;
 const db=await open();
 function tx(mode,fn){return new Promise((ok,no)=>{const t=db.transaction('state',mode),r=fn(t.objectStore('state'));t.oncomplete=()=>ok(r.result);t.onabort=t.onerror=()=>no(t.error||Error('保存失敗'))})}
 let record=await tx('readonly',o=>o.get('current'));
